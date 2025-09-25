@@ -10,7 +10,7 @@ import CoreLocation
 
 struct SharedStorage {
     static let suiteName = "group.com.ehlewis.NearbyFlights"
-
+    
     static func saveLocation(_ coord: CLLocationCoordinate2D) {
         guard let defaults = UserDefaults(suiteName: suiteName) else { return }
         defaults.set(coord.latitude, forKey: "lastLat")

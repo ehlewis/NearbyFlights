@@ -13,5 +13,6 @@ import CoreLocation
 struct FlightEntry: TimelineEntry {
     let date: Date
     let flight: Flight?
-    let distance: Double? // meters
+    let distance: Double?
+    var originCity: String?
 }

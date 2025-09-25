@@ -17,13 +17,20 @@ class FlightService {
         let urlStr = "https://opensky-network.org/api/states/all"
         guard let url = URL(string: urlStr) else { completion(nil); return }
         
-        URLSession.shared.dataTask(with: url) { data, _, _ in
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            if let error = error {
+                    print("Fetch error: \(error)")
+                    completion(nil)
+                    return
+                }
+            //print("Response: \(String(describing: response))")
             guard let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let states = json["states"] as? [[Any]] else {
                 completion(nil)
                 return
             }
+            //print("Raw JSON: \(String(describing: json))")
             
             var closest: Flight?
             var minDistance = Double.greatestFiniteMagnitude
@@ -40,6 +47,7 @@ class FlightService {
                         id: UUID().uuidString,
                         callsign: callsign.trimmingCharacters(in: .whitespaces),
                         originCountry: origin,
+                        originCity: nil,
                         latitude: lat,
                         longitude: lon,
                         altitude: altitude
@@ -55,7 +63,7 @@ class FlightService {
                     }
                 }
             }
-            
+            print("Closest flight: \(String(describing: closest))")
             completion(closest)
         }.resume()
     }

@@ -9,71 +9,107 @@ import SwiftUI
 import CoreLocation
 import MapKit
 
+private func computeDistance(for flight: Flight?) -> Double? {
+    guard let flight = flight,
+          let coord = SharedStorage.loadLocation() else {
+        return nil
+    }
+    let flightLoc = CLLocation(latitude: flight.latitude, longitude: flight.longitude)
+    let userLoc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
+    return flightLoc.distance(from: userLoc) // in meters
+}
+
 struct Provider: TimelineProvider {
+
     func placeholder(in context: Context) -> FlightEntry {
-        FlightEntry(date: Date(), flight: Flight(id: "1", callsign: "TEST123", originCountry: "USA", latitude: 0, longitude: 0, altitude: 30000), distance: nil)
+        FlightEntry(date: Date(), flight: nil, distance: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FlightEntry) -> Void) {
-        let entry = placeholder(in: context)
-        completion(entry)
+        let flight = SharedStorage.loadClosestFlight()
+        let distance = computeDistance(for: flight)
+        completion(FlightEntry(date: Date(), flight: flight, distance: distance))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FlightEntry>) -> Void) {
-        let coord = SharedStorage.loadLocation() ??
-            CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194) // fallback
-        
-        FlightService.shared.fetchClosestFlight(at: coord) { flight in
-            var distance: Double? = nil
-            if let flight = flight {
-                let flightLoc = CLLocation(latitude: flight.latitude, longitude: flight.longitude)
-                let userLoc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
-                distance = userLoc.distance(from: flightLoc)
+        guard let userCoord = SharedStorage.loadLocation() else {
+            let entry = FlightEntry(date: Date(), flight: nil, distance: nil, originCity: nil)
+            let nextUpdate = Date().addingTimeInterval(30)
+            completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+            return
+        }
+
+        FlightService.shared.fetchClosestFlight(at: userCoord) { flight in
+            guard let flight = flight else {
+                let entry = FlightEntry(date: Date(), flight: nil, distance: nil, originCity: nil)
+                let nextUpdate = Date().addingTimeInterval(30)
+                completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+                return
             }
 
-            let entry = FlightEntry(date: Date(), flight: flight, distance: distance)
-            let nextUpdate = Calendar.current.date(byAdding: .minute, value: 5, to: Date())!
-            let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-            completion(timeline)
+            // Reverse geocode flight's origin location
+            let flightLocation = CLLocation(latitude: flight.latitude, longitude: flight.longitude)
+            CLGeocoder().reverseGeocodeLocation(flightLocation) { placemarks, error in
+                let city = placemarks?.first?.locality
+                let distance = computeDistance(for: flight)
+                let entry = FlightEntry(date: Date(), flight: flight, distance: distance, originCity: city)
+
+                let nextUpdate = Date().addingTimeInterval(30)
+                let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
+                completion(timeline)
+            }
         }
+    }
+
+    // MARK: - Helpers
+    private func computeDistance(for flight: Flight?) -> Double? {
+        guard let flight = flight,
+              let userCoord = SharedStorage.loadLocation() else { return nil }
+        let flightLoc = CLLocation(latitude: flight.latitude, longitude: flight.longitude)
+        let userLoc = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+        return userLoc.distance(from: flightLoc)
     }
 }
 
+
+
 struct NearbyFlightsWidgetEntryView : View {
-    var entry: Provider.Entry
+    var entry: FlightEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let flight = entry.flight,
-               let dist = entry.distance,
-               let userCoord = SharedStorage.loadLocation() {
-                
-                Text("Closest Flight")
+        VStack(alignment: .leading, spacing: 8) {
+            if let flight = entry.flight {
+                Text(flight.callsign)
                     .font(.headline)
-                Text("Callsign: \(flight.callsign)")
-                Text("Altitude: \(Int(flight.altitude)) m")
-                Text(formatDistance(dist))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
+                    .bold()
 
-                MapSnapshotView(userCoord: userCoord,
-                                flightCoord: CLLocationCoordinate2D(latitude: flight.latitude,
-                                                                    longitude: flight.longitude))
-                    .frame(height: 100)
+                // Use originCity if available, else fall back to country
+                Text("Origin: \(entry.originCity ?? flight.originCountry)")
+                    .font(.subheadline)
+
+                let altitudeFeet = flight.altitude * 3.28084
+                Text("Altitude: \(Int(altitudeFeet)) ft")
+                    .font(.subheadline)
+
+                if let distance = entry.distance {
+                    Text("Distance: \(formatDistance(distance))")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
             } else {
-                Text("No flight data")
-                    .padding()
+                Text("No nearby flights")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
             }
         }
-        // Add this line to adopt containerBackground API
-        .containerBackground(.clear, for: .widget)
+        .padding()
+        .containerBackground(for: .widget) { Color(.systemBackground) }
     }
 
+    // MARK: - Helpers
     func formatDistance(_ meters: Double) -> String {
         let km = meters / 1000
-        let locale = Locale.current
-
-        if locale.measurementSystem == "Metric" {
+        if Locale.current.measurementSystem == "Metric" {
             return String(format: "%.1f km away", km)
         } else {
             let miles = km * 0.621371
@@ -82,6 +118,7 @@ struct NearbyFlightsWidgetEntryView : View {
     }
 }
 
+
 struct NearbyFlightsWidget_Previews: PreviewProvider {
     static var previews: some View {
         NearbyFlightsWidgetEntryView(entry: FlightEntry(
@@ -89,6 +126,7 @@ struct NearbyFlightsWidget_Previews: PreviewProvider {
             flight: Flight(id: "1",
                            callsign: "TEST123",
                            originCountry: "USA",
+                           originCity: "TEST_CITY",
                            latitude: 37.6213,  // SFO example
                            longitude: -122.3790,
                            altitude: 10000),

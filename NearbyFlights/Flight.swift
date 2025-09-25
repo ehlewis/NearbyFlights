@@ -10,7 +10,8 @@ struct Flight: Identifiable, Codable {
     let id: String
     let callsign: String
     let originCountry: String
+    let originCity: String?       // New optional
     let latitude: Double
     let longitude: Double
-    let altitude: Double
+    let altitude: Double          // meters
 }
