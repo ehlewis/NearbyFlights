@@ -9,16 +9,18 @@ import SwiftUI
 
 @main
 struct NearbyFlightsApp: App {
-    @StateObject private var locationManager = LocationManager()
-    @StateObject private var appViewModel = AppViewModel()
+    @StateObject private var viewModel = AppViewModel()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environmentObject(locationManager)
-                .environmentObject(appViewModel)
+                .environmentObject(viewModel)
+                .onAppear {
+                    viewModel.loadStoredData() // load stored flight & location
+                }
         }
     }
 }
+
 
 

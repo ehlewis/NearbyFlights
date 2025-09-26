@@ -5,26 +5,35 @@
 //  Created by Evan Lewis on 9/25/25.
 //
 
-
 import SwiftUI
-import CoreLocation
 import Combine
+import CoreLocation
 
 class AppViewModel: ObservableObject {
     @Published var closestFlight: Flight?
+    @Published var lastLocation: CLLocationCoordinate2D?
 
-    private var locationManager = LocationManager()
+    private var locationManager: LocationManager
+    private var cancellables = Set<AnyCancellable>()
 
-    init() {
+    init(locationManager: LocationManager = LocationManager()) {
+        self.locationManager = locationManager
+
         // Listen for location updates
-        locationManager.$lastLocation
+        self.locationManager.$lastLocation
             .compactMap { $0 }
-            .sink { coord in
-                FlightService.shared.fetchClosestFlight(at: coord) { [weak self] flight in
+            .sink { [weak self] coord in
+                guard let self = self else { return }
+
+                FlightService.shared.fetchClosestFlight(at: coord) { flight in
                     DispatchQueue.main.async {
-                        self?.closestFlight = flight
+                        self.closestFlight = flight
+
                         if let flight = flight {
-                            SharedStorage.saveClosestFlight(flight)
+                            // Only save if UserDefaults / App Group is available
+                            if let _ = UserDefaults(suiteName: SharedStorage.suiteName) {
+                                SharedStorage.saveClosestFlight(flight)
+                            }
                         }
                     }
                 }
@@ -32,6 +41,9 @@ class AppViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
-    private var cancellables = Set<AnyCancellable>()
+    // Optionally load previous stored values on launch
+    func loadStoredData() {
+        self.lastLocation = SharedStorage.loadLocation()
+        self.closestFlight = SharedStorage.loadClosestFlight()
+    }
 }
-

@@ -23,7 +23,7 @@ class FlightService {
                     completion(nil)
                     return
                 }
-            //print("Response: \(String(describing: response))")
+            print("Response: \(String(describing: response))")
             guard let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let states = json["states"] as? [[Any]] else {

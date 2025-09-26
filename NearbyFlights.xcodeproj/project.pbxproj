@@ -41,7 +41,6 @@
 		4F0742332E83741400B58314 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		4F0742352E83741400B58314 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		4F07425F2E83746F00B58314 /* NearbyFlightsWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NearbyFlightsWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		4F0742772E8374BF00B58314 /* NearbyFlightsWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NearbyFlightsWidgetExtension.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -113,7 +112,6 @@
 		4F07420D2E83713800B58314 = {
 			isa = PBXGroup;
 			children = (
-				4F0742772E8374BF00B58314 /* NearbyFlightsWidgetExtension.entitlements */,
 				4F0742182E83713800B58314 /* NearbyFlights */,
 				4F0742622E83746F00B58314 /* NearbyFlightsWidget */,
 				4F0742322E83741400B58314 /* Frameworks */,
